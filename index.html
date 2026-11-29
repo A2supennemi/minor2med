@@ -121,6 +121,7 @@ table.edt{table-layout:fixed;width:100%}table.edt th,table.edt td{text-align:cen
 .gsteps{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:10px}.gsteps li{display:grid;gap:4px}.gsteps span{font-size:13px;color:var(--mute)}.gsteps .btn{justify-self:start}
 .genta{width:100%;min-height:220px;font:13px/1.4 ui-monospace,monospace;margin-top:6px}
 .inex{color:var(--red);text-decoration:underline}.inexn{margin:-6px 0 14px;font-size:14px;color:var(--red)}.tocheck{font-size:12px;font-weight:700;border:1px solid currentColor;border-radius:10px;padding:0 7px;margin-right:6px;color:var(--mute)}
+.lk{display:block;margin:6px 0 0}.lkb{background:none;border:1px dashed var(--line);border-radius:12px;padding:2px 10px;font:inherit;font-size:13px;color:var(--mute);cursor:pointer}.lkb:hover{color:var(--ink);border-color:var(--ink)}.lkb.on{border-style:solid;color:#1fa83a;border-color:#1fa83a}.lkin{font-size:13px;color:var(--mute)}
 .lastbil{max-width:760px;margin:26px auto 0}.bil{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}.bil h2{font-size:18px;margin:0 0 10px}.bil h3{font-size:14px;margin:16px 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .dist{display:grid;gap:6px;max-width:560px}.dr{display:grid;grid-template-columns:90px 1fr 70px;align-items:center;gap:10px;font-size:14px}.db{height:12px;background:light-dark(#eee,#2a2a2e);border-radius:6px;overflow:hidden}.db span{display:block;height:100%;background:var(--red);border-radius:6px}.db span.ok{background:#1fa83a}.dv{text-align:right;font-variant-numeric:tabular-nums}
 .notions{list-style:none;padding:0!important;margin:0;border:0!important;background:none!important;display:grid;gap:8px}.notions>li{border:1px solid var(--line);border-radius:4px;padding:10px 12px}.nt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:15px}.nq{color:var(--mute);font-size:13px}
@@ -451,7 +452,7 @@ function session(bid){
   perm.forEach((j,pos)=>{ const it=q.items[j], on=a.includes(j);
     if(done){ const good=on===it.v;
       h+=`<li class="it done${on?' on':''}"><span class="res">${good?ICON_OK:ICON_KO}</span><button type="button" aria-pressed="${on}" disabled><span class="circ">${L[pos]}</span><span class="txt">${esc(it.t)}</span></button>
-        <p class="corr"><b>${labOf(it)}</b>${/inexacte/i.test(q.stem)?`<span class="tocheck">${isTrue(it)?'ne pas cocher':'à cocher'}</span>`:''}${corrBody(it)}</p></li>`;
+        <p class="corr"><b>${labOf(it)}</b>${/inexacte/i.test(q.stem)?`<span class="tocheck">${isTrue(it)?'ne pas cocher':'à cocher'}</span>`:''}${corrBody(it)}${good?(()=>{ const cid=bid+':'+it.id, c=st.cards[cid]; return c&&!c.lucky?'<span class="lk"><span class="lkin">Déjà dans ton carnet</span></span>':`<span class="lk"><button type="button" class="lkb${c?' on':''}" data-lucky="${esc(cid)}">${c?'✓ Ajouté au carnet · retirer':'+ Ajouter au carnet (coup de chance ?)'}</button></span>`; })():''}</p></li>`;
     } else h+=`<li class="it nores${on?' on':''}"><span class="res"></span><button type="button" data-j="${j}" aria-pressed="${on}"><span class="circ">${L[pos]}</span><span class="txt">${esc(it.t)}</span></button></li>`; });
   h+='</ul>';
   if(done){ const n=disc(bid,k);
@@ -496,6 +497,10 @@ function validate(){ const s=B(cur), k=s.order[s.i]; if(s.done[k]) return; s.don
   if(qT.key===cur+':'+k){ qT.phase='corr'; qT.t0=Date.now(); qT.hid=0; qT.hs=0; }
   const w=BANKS[cur].q[k].items.filter((it,j)=>s.ans[k].includes(j)!==it.v); w.forEach(it=>addCard(cur+':'+it.id));
   save(); counts(); session(cur); }
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-lucky]'); if(!b) return; const id=b.dataset.lucky, c=st.cards[id];
+  if(c&&c.lucky){ delete st.cards[id]; toast('Retiré du carnet d’erreurs'); }
+  else if(!c){ st.cards[id]={added:Date.now(),due:Date.now(),ivl:0,ease:2.5,reps:0,lapses:0,wrong:0,lw:Date.now(),lucky:true}; toast('Ajouté au carnet d’erreurs'); }
+  save(); counts(); if(cur) session(cur); });
 function nextQ(){ flushQ(); B(cur).i++; errOpen=false; clock=null; save(); session(cur); window.scrollTo(0,0); }
 const hesThr=mat=>mat==='sante-publique'?20000:40000;
 function topicOf(q){ const s=q.stem.replace(/\s+/g,' ').trim();
