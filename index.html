@@ -118,6 +118,7 @@ main{padding:22px max(2vw,12px) 50px}
 .em{font-variant-numeric:tabular-nums;color:var(--ink)}
 table.edt{table-layout:fixed;width:100%}table.edt th,table.edt td{text-align:center!important;width:auto!important}
 .genb{margin-top:18px;border:1px solid var(--line);border-radius:4px;padding:12px 14px}.genb h3{margin-top:0!important}.genb input{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:3px;background:var(--bg,#fff);color:var(--ink);margin-top:4px}
+.drop.sm{padding:6px 10px;font-size:13px;display:inline-flex;gap:6px;align-items:center;border:1px dashed var(--line);border-radius:4px}
 .gsteps{margin:4px 0 0;padding:0;list-style:none;display:grid;gap:10px}.gsteps li{display:grid;gap:4px}.gsteps span{font-size:13px;color:var(--mute)}.gsteps .btn{justify-self:start}
 .genta{width:100%;min-height:220px;font:13px/1.4 ui-monospace,monospace;margin-top:6px}
 .inex{color:var(--red);text-decoration:underline}.inexn{margin:-6px 0 14px;font-size:14px;color:var(--red)}.tocheck{font-size:12px;font-weight:700;border:1px solid currentColor;border-radius:10px;padding:0 7px;margin-right:6px;color:var(--mute)}
@@ -588,26 +589,16 @@ Génère 20 QCM supplémentaires qui couvrent l’ensemble des notions ciblées 
 - 5 items A à E par QCM, au moins un item vrai, pas de reprise mot pour mot des items ci-dessous ;
 - reste fidèle au cours de ce projet ; pas de notion hors programme.
 
-Réponds UNIQUEMENT dans ce format exact, sans rien d’autre, pour que je puisse le coller dans mon site :
+Livre le résultat sous forme de DEUX fichiers PDF téléchargeables, avec la même présentation que les autres sujets et corrections de QCM de ce projet :
+1. un PDF « sujet » avec les 20 questions ;
+2. un PDF « correction détaillée ».
 
-=== SUJET ===
-Question 1
-Énoncé…
-A. …
-B. …
-C. …
-D. …
-E. …
-(… jusqu’à Question 20)
+Pour que mon site puisse importer ces PDF automatiquement, respecte ces repères de mise en forme (le reste de la présentation est libre) :
+- dans le sujet, chaque question commence par une ligne « Question N » (N de 1 à 20), suivie de l’énoncé puis des items, chacun sur sa ligne, commençant par « A. », « B. », « C. », « D. », « E. » ;
+- dans la correction, chaque question commence par une ligne « Question N – Réponse(s) : AC » (les lettres exactes), puis pour chaque item une ligne commençant par « A. VRAI – » ou « A. FAUX – » suivie de la justification ;
+- pas de tableau pour les items, pas de colonnes, et pas d’autre ligne commençant par « Question ».
 
-=== CORRIGÉ ===
-Question 1 – Réponse(s) : AC
-A. VRAI – justification courte
-B. FAUX – justification courte
-C. VRAI – justification courte
-D. FAUX – justification courte
-E. FAUX – justification courte
-(… jusqu’à Question 20)
+Si tu ne peux pas créer de fichier PDF, donne exactement le même contenu en texte, en deux blocs commençant par « === SUJET === » et « === CORRIGÉ === ».
 
 QCM ciblés :
 
@@ -616,7 +607,9 @@ function genBox(bid,bd){ const T=genTargets(bid,bd); if(!T.length) return ''; co
   return `<div class="genb"><h3>Générer 20 QCM ciblés</h3><p class="note" style="margin:0 0 10px">${T.length} QCM ciblé${T.length>1?'s':''} (2 erreurs ou plus, ou hésitation). La demande de 20 QCM du même type (même longueur d’énoncé, même difficulté) sur l’ensemble des notions ciblées est déjà rédigée : elle part dans ton projet Claude de ${esc(M.name)}.</p>
    <label class="fld" style="display:block;margin-bottom:8px">Lien de ton projet Claude · ${esc(M.name)}<input type="url" data-proj="${bk.mat}" value="${esc(pu)}" placeholder="https://claude.ai/project/…" style="width:100%"></label>
    <ol class="gsteps"><li><button class="btn v" type="button" data-gen="${bid}">1 · Envoyer la demande à mon projet Claude</button><span>La demande est copiée et ton projet s’ouvre : colle-la (Ctrl/Cmd + V) et envoie.</span></li>
-   <li><button class="btn v" type="button" data-genimp="${bid}">2 · Importer les 20 QCM de Claude</button><span>Dans Claude, clique « Copier » sous la réponse, puis ce bouton : la session est créée dans ce chapitre.</span></li></ol>
+   <li><span style="font-weight:700;font-size:14px;color:var(--ink)">2 · Importer les 20 QCM de Claude</span><span>Télécharge les deux PDF que Claude a créés, puis choisis-les ici : la session est créée directement dans ce chapitre.</span>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><label class="drop sm" style="cursor:pointer"><b>PDF sujet</b> <span class="gfsn">Choisir</span><input type="file" accept="application/pdf,.pdf" class="gfs" hidden></label><label class="drop sm" style="cursor:pointer"><b>PDF correction</b> <span class="gfcn">Choisir</span><input type="file" accept="application/pdf,.pdf" class="gfc" hidden></label><button class="btn v" type="button" data-genpdf="${bid}">Importer les PDF</button></div>
+    <span>Claude a répondu en texte ? Clique « Copier » sous sa réponse puis <button class="btn o sm" type="button" data-genimp="${bid}">Importer depuis le presse-papiers</button></span></li></ol>
    <details style="margin-top:6px"><summary style="cursor:pointer;font-size:14px">Coller la réponse à la main</summary><textarea class="genta gpaste" placeholder="Colle ici la réponse complète de Claude"></textarea><button class="btn o" type="button" data-genimp="${bid}" data-manual="1" style="margin-top:6px">Importer ce texte</button></details>
    <details style="margin-top:8px"><summary style="cursor:pointer;font-size:14px">Voir la demande</summary><textarea readonly class="genta">${esc(genPrompt(bid,bd))}</textarea></details></div>`; }
 function bilanHtml(bd,title,bid){ if(!bd||!bd.nq) return '';
@@ -627,9 +620,11 @@ function bilanHtml(bd,title,bid){ if(!bd||!bd.nq) return '';
    <h3>QCM par nombre d’erreurs</h3><div class="dist">${bars}</div>
    <h3>Notions à retravailler</h3>${bd.items.length?`<p class="note" style="margin:0 0 8px">Pour chaque QCM, les items que tu as ratés et ceux sur lesquels tu as hésité plus de ${sec} s avant de cocher, même si ta réponse était juste.</p><ul class="notions">${notes}</ul>`:'<p class="note">Aucune erreur ni hésitation : rien à retravailler sur cette session.</p>'}${bid?genBox(bid,bd):''}</section>`; }
 document.addEventListener('change',e=>{ const i=e.target.closest&&e.target.closest('[data-proj]'); if(!i) return; const v=i.value.trim(); if(v&&!/^https:\/\/claude\.ai\//.test(v)){ toast('Colle un lien qui commence par https://claude.ai/'); return; } st.prefs.proj=st.prefs.proj||{}; st.prefs.proj[i.dataset.proj]=v; save(); toast('Lien du projet enregistré'); });
-async function genImport(bid,raw){ const bk=BANKS[bid];
+async function genImport(bid,raw){
   const parts=raw.split(/^\s*=+\s*CORRIG[ÉE]\s*=*\s*$/im); if(parts.length<2){ toast('Réponse incomplète : il manque le bloc « === CORRIGÉ === »'); return; }
   const sl=parts[0].replace(/^[\s\S]*?^\s*=+\s*SUJET\s*=*\s*$/im,'').split('\n'), cl=parts[1].split('\n');
+  return genSave(bid,sl,cl); }
+async function genSave(bid,sl,cl){ const bk=BANKS[bid];
   const {qs}=buildQuestions(parseSujet(sl.map(x=>x.trim()).filter(Boolean)),parseCorr(cl.map(x=>x.trim()).filter(Boolean)));
   const ok=qs.filter(q=>q.stem&&q.items&&q.items.length===5&&q.items.every(it=>it.t&&(it.lab==='VRAI'||it.lab==='FAUX')));
   if(!ok.length){ toast('Aucun QCM reconnu dans la réponse de Claude'); return; }
@@ -637,6 +632,10 @@ async function genImport(bid,raw){ const bk=BANKS[bid];
   const bank={id,mat:bk.mat,chap:bk.chap,title:'QCM ciblés · '+d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),desc:'',detail:false,custom:true,created:Date.now(),
     q:ok.map((q,i)=>{ const inex=/inexacte/i.test(q.stem), n=i+1; return {n,stem:q.stem.trim(),page:'',rappel:'',pages:[],items:q.items.map((it,k)=>({id:n+'-'+k,t:it.t.trim(),lab:it.lab,v:(it.lab==='VRAI')!==inex,x:(it.x||'').trim()}))}; })};
   await persistBank(bank,[]); toast(ok.length+' QCM ciblés ajoutés'+(ok.length<qs.length?' ('+(qs.length-ok.length)+' incomplets ignorés)':'')); location.hash='s-'+id; }
+document.addEventListener('change',e=>{ const f=e.target; if(!f.classList||!(f.classList.contains('gfs')||f.classList.contains('gfc'))) return; const sp=f.parentElement.querySelector('.gfsn,.gfcn'); if(sp) sp.textContent=f.files[0]?f.files[0].name:'Choisir'; });
+document.addEventListener('click',async e=>{ const gp=e.target.closest&&e.target.closest('[data-genpdf]'); if(!gp) return; const box=gp.closest('.genb'), fs=box.querySelector('.gfs').files[0], fc=box.querySelector('.gfc').files[0];
+  if(!fs||!fc){ toast('Choisis le PDF sujet et le PDF correction'); return; }
+  try{ toast('Lecture des PDF…'); await genSave(gp.dataset.genpdf, await pdfLines(fs), await pdfLines(fc)); }catch(err){ console.error(err); toast('Impossible de lire ces PDF'); } });
 document.addEventListener('click',e=>{ const gi=e.target.closest&&e.target.closest('[data-genimp]'); if(gi){ const bid=gi.dataset.genimp;
     if(gi.dataset.manual){ genImport(bid,gi.closest('details').querySelector('.gpaste').value); return; }
     if(!navigator.clipboard||!navigator.clipboard.readText){ const d=gi.closest('.genb').querySelector('.gpaste').closest('details'); d.open=true; toast('Colle la réponse dans le cadre'); return; }
