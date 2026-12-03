@@ -124,6 +124,7 @@ table.edt{table-layout:fixed;width:100%}table.edt th,table.edt td{text-align:cen
 .lk{display:block;margin:6px 0 0}.lkb{background:none;border:1px dashed var(--line);border-radius:12px;padding:2px 10px;font:inherit;font-size:13px;color:var(--mute);cursor:pointer}.lkb:hover{color:var(--ink);border-color:var(--ink)}.lkb.on{border-style:solid;color:#1fa83a;border-color:#1fa83a}.lkin{font-size:13px;color:var(--mute)}
 .akc{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-left:6px;cursor:pointer}
 .mixt{background:light-dark(#fff,#1d1d21)!important;border:2px dashed var(--line)!important;color:var(--ink)!important}.mixm{margin:14px 0}.mixm h3{margin:0 0 8px}.mixc{border:1px solid var(--line);border-radius:4px;margin:0 0 8px;padding:6px 12px 8px}.mixc legend{padding:0 4px}.mixb{display:block;margin:4px 0 4px 22px;font-size:14px}.mute{color:var(--mute);font-weight:400}.mixgo{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:14px}.mixgo input{font:inherit;padding:8px;width:100%;border:1px solid var(--line);border-radius:3px;background:var(--bg,#fff);color:var(--ink)}
+.pausebox{text-align:center;padding:40px 20px}.pausebox .pz{font-size:42px;color:var(--mute);letter-spacing:4px}.pausebox h2{margin:8px 0}.pausebox p{color:var(--mute);max-width:520px;margin:0 auto 18px}
 .lastbil{max-width:760px;margin:26px auto 0}.bil{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}.bil h2{font-size:18px;margin:0 0 10px}.bil h3{font-size:14px;margin:16px 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .dist{display:grid;gap:6px;max-width:560px}.dr{display:grid;grid-template-columns:90px 1fr 70px;align-items:center;gap:10px;font-size:14px}.db{height:12px;background:light-dark(#eee,#2a2a2e);border-radius:6px;overflow:hidden}.db span{display:block;height:100%;background:var(--red);border-radius:6px}.db span.ok{background:#1fa83a}.dv{text-align:right;font-variant-numeric:tabular-nums}
 .notions{list-style:none;padding:0!important;margin:0;border:0!important;background:none!important;display:grid;gap:8px}.notions>li{border:1px solid var(--line);border-radius:4px;padding:10px 12px}.nt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:15px}.nq{color:var(--mute);font-size:13px}
@@ -341,6 +342,15 @@ function buildMixes(){ Object.keys(BANKS).forEach(k=>{ if(k.startsWith('mix-')) 
       qs.push({...q, n, srcB:bid, srcN:q.n, mat:b.mat, items:q.items.map(it=>({...it, id:bid+'~'+it.id, src:bid+':'+it.id}))}); }); });
     if(qs.length) BANKS['mix-'+m.id]={id:'mix-'+m.id, mat:m.mat, chap:'mix', title:m.title, mix:true, desc:'', detail:false, q:qs}; }); }
 const cardIdOf=(bid,it)=>it.src||(bid+':'+it.id);
+const lowF=s=>s&&!(s.length>1&&s[1]===s[1].toUpperCase()&&/[A-ZÀ-Ý]/.test(s[1]))?s[0].toLowerCase()+s.slice(1):s;
+function fullText(q,it){ if(it.c) return it.c; const t=it.t; if(!q) return t; let st0=String(q.stem||'').replace(/\s+/g,' ').trim();
+  const m=st0.match(/(?:^|[.?!:]\s|^D[’']après vos connaissances\s|^Parmi les propositions suivantes\s)(?:[^.?!:]*?\s)?concernant\s+(.+?)\s*,\s*(?:laquelle|lesquelles|indiquez|quelle|quelles|cochez)/i);
+  if(m&&m[1].length<=140) return 'Concernant '+m[1]+' : '+lowF(t);
+  if(/:\s*$/.test(st0)&&!/laquelle|lesquelles/i.test(st0.slice(-80))){ if(st0.length>320){ const ss=st0.split(/(?<=[.!?])\s+/); st0=ss.slice(-2).join(' '); } return st0.replace(/\s*:\s*$/,'')+' '+lowF(t).replace(/\.?$/,'.'); }
+  if(/^[a-zà-ÿ]/.test(t)&&st0.length<=320) return st0+' '+t;
+  return t; }
+const ftx=id=>{ const I=ITEM[id]; return fullText(BANKS[I.b].q[I.q],I.it); };
+try{ window.__m2d={ITEM,ftx}; }catch(e){}
 const bankLabel=b=>chapName(BANKS[b].mat,BANKS[b].chap)+' · '+BANKS[b].title;
 const isTrue=it=>it.lab?it.lab==='VRAI':it.v;
 const labOf=it=>isTrue(it)?'VRAI.':'FAUX.';
@@ -351,7 +361,7 @@ const corrBody=it=>{ const s=corrText(it).replace(/^(Exact|Faux)\s*:\s*/,''); re
 const REFL_SEC=90;
 const TIME={histologie:60, embryologie:60, 'sante-publique':30};
 function counts(){ const n=cardIds().length, d=dueIds().length; document.getElementById('pc').textContent=n; document.getElementById('pd').textContent=d; return {n,d}; }
-function route(){ migrateSchemas(); buildMixes(); if(location.hash==='#revision'){ if(!revKeep) revSel=null; revKeep=false; }
+function route(){ migrateSchemas(); buildMixes(); if(paused){ const d=Date.now()-paused.at; paused=null; qT.pz=(qT.pz||0)+d; if(clock) clock.end+=d; } if(location.hash==='#revision'){ if(!revKeep) revSel=null; revKeep=false; }
   stopClock(); flushQ();
   const h=(location.hash||'#accueil').slice(1);
   if(h==='carnet') carnet();
@@ -472,11 +482,13 @@ function setup(bid){
 /* ---------- chronomètre ---------- */
 let clock=null, tick=null;
 function stopClock(){ if(tick){ clearInterval(tick); tick=null; } }
-function drawClock(){ const el=document.getElementById('clk'); if(!el||!clock) return; const left=Math.max(0,clock.end-Date.now()), sec=Math.ceil(left/1000);
+function drawClock(){ const el=document.getElementById('clk'); if(!el||!clock||paused) return; const left=Math.max(0,clock.end-Date.now()), sec=Math.ceil(left/1000);
   el.querySelector('b').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); el.querySelector('i').style.width=(100*left/(clock.dur*1000))+'%'; el.classList.toggle('low',sec<=10);
   if(left<=0){ stopClock(); const s=B(cur), k=s.order[s.i]; if(!s.done[k]){ toast('Temps écoulé : réponses validées'); validate(); } } }
 
-let cur=null, errOpen=false;
+let cur=null, errOpen=false, paused=null;
+function pauseOn(){ if(paused) return; paused={at:Date.now()}; stopClock(); session(cur); }
+function pauseOff(){ if(!paused) return; const d=Date.now()-paused.at; paused=null; qT.pz=(qT.pz||0)+d; if(clock) clock.end+=d; session(cur); }
 function session(bid){
   cur=bid; const bk=BANKS[bid], s=B(bid), M=MAT(bk.mat);
   if(s.i>=s.order.length) return sessionEnd(bid);
@@ -485,6 +497,9 @@ function session(bid){
   if(s.cfg){ s.cfg.last=Date.now(); save(); }
   if(!done) startQ(bid+':'+k,bk.mat,bid);
   if(chrono){ if(!clock||clock.bid!==bid||clock.k!==k) clock={bid,k,dur,end:Date.now()+dur*1000}; } else stopClock();
+  if(paused){ stopClock(); const left=clock&&chrono?Math.max(0,clock.end-paused.at):null;
+    view.innerHTML=`<div class="title"><h1>Session en ${esc(M.name)}</h1><p>Question ${s.i+1} sur ${s.order.length}</p></div><div class="q pausebox"><div class="pz">❚❚</div><h2>Session en pause</h2><p>Le chronomètre et le temps d’étude sont arrêtés${left!=null?' · il te restera '+Math.ceil(left/1000)+' s sur cette question':''}. La question est masquée pendant la pause.</p><button class="mainbtn" type="button" id="resume">Reprendre</button></div>`;
+    document.getElementById('resume').addEventListener('click',pauseOff); return; }
   let h=`<div class="title"><h1>Session en ${esc(M.name)}</h1><p>Question ${s.i+1} sur ${s.order.length}</p>${chrono?`<p class="clockrow">${q.refl?'<span class="refl">Question de réflexion · 1 min 30</span>':''}<span class="clock" id="clk"><span class="tb"><i></i></span><b></b></span></p>`:''}</div>
    <div class="q"><div class="err"><button type="button" id="erb">Signaler un erratum</button></div>
    ${errOpen?`<div class="errbox"><label for="ert">Qu’est-ce qui ne va pas dans la question ${q.n} ?</label><textarea id="ert"></textarea><div><button class="btn sm" type="button" id="ers">Envoyer</button> <button class="btn o sm" type="button" id="erc">Annuler</button></div></div>`:''}
@@ -502,10 +517,11 @@ function session(bid){
     h+=`<p class="score">${n?`<b class="ko">${n} discordance${n>1?'s':''}</b> · ${n} carte${n>1?'s':''} ajoutée${n>1?'s':''} à ton carnet d’erreurs`:'<b class="ok">Aucune discordance</b>'}</p>`;
     if(q.rappel) h+=`<div class="rappel"><b>Rappel de cours · fiche ${esc(q.page)}</b>${esc(q.rappel)}</div>`; }
   h+=`</div><button class="mainbtn" type="button" id="main">${done?(s.i+1<s.order.length?'Question suivante':'Voir le bilan'):'Valider les réponses'}</button>
-   <div class="second">${s.i>0?'<button class="btn o" type="button" id="prev">Question précédente</button>':''}<a class="btn o" href="#s-${bid}">Interrompre la session</a></div>`;
+   <div class="second">${s.i>0?'<button class="btn o" type="button" id="prev">Question précédente</button>':''}<button class="btn o" type="button" id="pause">❚❚ Pause</button><a class="btn o" href="#s-${bid}">Interrompre la session</a></div>`;
   view.innerHTML=h;
   view.querySelectorAll('.it>button[data-j]').forEach(b=>b.addEventListener('click',()=>toggle(+b.dataset.j)));
   document.getElementById('main').addEventListener('click',()=>done?nextQ():validate());
+  document.getElementById('pause').addEventListener('click',pauseOn);
   const p=document.getElementById('prev'); if(p) p.addEventListener('click',()=>{flushQ();s.i--;save();session(bid);window.scrollTo(0,0);});
   document.getElementById('erb').addEventListener('click',()=>{errOpen=!errOpen;session(bid);});
   const es=document.getElementById('ers'); if(es){ document.getElementById('ert').focus();
@@ -525,7 +541,7 @@ const QCAP=5*60000, RCAP=2*60000;
 let qT={key:null,t0:0,hid:0,hs:0,phase:'ans',mat:null,bid:null};
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) qT.hs=Date.now(); else if(qT.hs){ qT.hid+=Date.now()-qT.hs; qT.hs=0; } });
 function startQ(key,mat,bid){ if(qT.key!==key){ flushQ(); qT={key,t0:Date.now(),hid:0,hs:0,phase:'ans',mat,bid,la:0}; } }
-function elapsed(cap){ const d=Date.now()-qT.t0-qT.hid-(qT.hs?Date.now()-qT.hs:0); return Math.max(0,Math.min(cap,d)); }
+function elapsed(cap){ const d=Date.now()-qT.t0-qT.hid-(qT.hs?Date.now()-qT.hs:0)-(qT.pz||0)-(paused&&qT.key&&qT.key.startsWith(cur+':')?Date.now()-paused.at:0); return Math.max(0,Math.min(cap,d)); }
 function spent(cap){ const v=elapsed(cap); qT.key=null; return v; }
 function flushQ(){ if(qT.key&&qT.phase==='corr'){ const ms=elapsed(QCAP); st.stats=st.stats||{}; const D0=st.stats[dayKey()]=st.stats[dayKey()]||{}; const m=(D0.m=D0.m||{})[qT.mat]=(D0.m[qT.mat]||{q:0,it:0,t:0,err:0}); m.t+=ms;
   const s=qT.bid&&st.banks[qT.bid]; if(s&&s.cfg) s.cfg.tm=(s.cfg.tm||0)+ms; save(); } qT.key=null; }
@@ -537,7 +553,7 @@ function logStudy(mat,kind,items,ms,err){ st.stats=st.stats||{}; const D0=st.sta
 function validate(){ const s=B(cur), k=s.order[s.i]; if(s.done[k]) return; s.done[k]=true; stopClock(); clock=null;
   const ms=elapsed(QCAP), nIt=BANKS[cur].q[k].items.length, nErr=BANKS[cur].q[k].items.filter((it,j)=>s.ans[k].includes(j)!==it.v).length;
   logStudy(BANKS[cur].q[k].mat||BANKS[cur].mat,'q',nIt,ms,nErr); if(s.cfg){ s.cfg.tm=(s.cfg.tm||0)+ms; s.cfg.nq=(s.cfg.nq||0)+1; s.cfg.err=(s.cfg.err||0)+nErr; }
-  if(qT.key===cur+':'+k){ qT.phase='corr'; qT.t0=Date.now(); qT.hid=0; qT.hs=0; }
+  if(qT.key===cur+':'+k){ qT.phase='corr'; qT.t0=Date.now(); qT.hid=0; qT.hs=0; qT.pz=0; }
   const w=BANKS[cur].q[k].items.filter((it,j)=>s.ans[k].includes(j)!==it.v); w.forEach(it=>addCard(cardIdOf(cur,it)));
   save(); counts(); session(cur); }
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-lucky]'); if(!b) return; const id=b.dataset.lucky, c=st.cards[id];
@@ -662,7 +678,7 @@ function review(){
   let h=`<div class="title"><h1>Révision du carnet d’erreurs</h1><p>${ids.length} carte${ids.length>1?'s':''} à réviser${revSel?' · '+esc(revSel.label)+' · <a href="#revision" id="revall">tout réviser</a>':''}</p></div>
    <div style="max-width:1000px;margin:auto"><div class="q" style="border-radius:3px"><p class="ctx">${esc(bankLabel(b))} · question ${Qq.n}${Qq.page?' · fiche '+esc(Qq.page):''} · ratée ${c.wrong} fois<br>${esc(Qq.stem.split(',')[0])}</p>
    ${Qq.fig?`<figure><img src="${IMG[Qq.fig]}" alt="Schéma de la question ${Qq.n}"></figure>`:''}
-   <p class="front">${esc(it.c||it.t)}</p><p class="ctx" style="margin:0">Vrai ou faux ?</p>`;
+   <p class="front">${esc(fullText(BANKS[ITEM[rev.id].b].q[ITEM[rev.id].q],it))}</p><p class="ctx" style="margin:0">Vrai ou faux ?</p>`;
   if(rev.shown){ h+=`<p class="verd ${isTrue(it)?'v':'f'}">${labOf(it)}</p><p style="margin:0;font-size:17px">${corrBody(it)}</p>${Qq.rappel?`<div class="rappel"><b>Rappel de cours · fiche ${esc(Qq.page)}</b>${esc(Qq.rappel)}</div>`:''}</div>
      <div class="grades">${['À revoir','Difficile','Bien','Facile'].map((g,i)=>`<button type="button" class="g${i}" data-g="${i}">${g}<small>${fmtIvl(nextIvl(c,i))}</small></button>`).join('')}</div><p class="note">Touches 1 à 4 pour noter.</p></div>`;
   } else h+=`</div><div class="second" style="margin-top:16px"><button class="btn o" type="button" id="sv">Je pense : VRAI</button><button class="btn o" type="button" id="sf">Je pense : FAUX</button></div><button class="mainbtn" type="button" id="show" style="margin-top:16px;border-radius:3px">Afficher la réponse</button></div>`;
@@ -732,7 +748,7 @@ function carnet(){
    <div class="tools"><label for="pm">Matière</label><select id="pm"><option value="tous">Toutes (${all.length})</option>${mused.map(m=>`<option value="${m}" ${m===mfilt?'selected':''}>${esc((MAT(m)||{}).name||m)} (${all.filter(id=>matOfCard(id)===m).length})</option>`).join('')}</select><label for="pc2">Chapitre</label><select id="pc2"><option value="tous">Tous</option>${cused.map(k=>`<option value="${k}" ${k===cfilt?'selected':''}>${esc((mfilt==='tous'?((MAT(k.split('|')[0])||{}).name||'')+' · ':'')+chapLabel(k))} (${all.filter(id=>chapOfCard(id)===k).length})</option>`).join('')}</select><label for="pf">Banque</label><select id="pf"><option value="tous">Toutes</option>${used.map(b=>`<option value="${b}" ${b===filt?'selected':''}>${esc(bankLabel(b))}</option>`).join('')}</select>
     <button class="btn" type="button" id="revsel">${mname?'Réviser '+esc(mname):'Réviser'} (${nDue})</button><button class="btn" id="apk" type="button" ${ids.length?'':'disabled'}>Exporter vers Anki (.apkg)${mname?' · '+esc(mname):''}</button><button class="btn o" id="exp" type="button" ${ids.length?'':'disabled'}>Fichier texte pour Anki</button><label class="akc"><input type="checkbox" id="akc" ${st.prefs&&st.prefs.ankiChap?'checked':''}> Un paquet Anki par chapitre</label><button class="btn o" id="cp" type="button" ${ids.length?'':'disabled'}>Copier pour Anki</button><label class="btn o" for="aks" style="cursor:pointer" title="Importe ton paquet exporté depuis Anki pour savoir quelles cartes tu as déjà révisées">Synchroniser avec Anki</label><input id="aks" type="file" accept=".apkg,.colpkg" hidden><button class="btn o" id="cpdf" type="button" ${ids.length?'':'disabled'}>PDF de mes erreurs</button></div>
    ${shown.length?`<ul class="list">${shown.map(id=>{ const {b,q,it}=ITEM[id], c=st.cards[id], Qq=BANKS[b].q[q];
-     return `<li><span class="t">${esc(it.c||it.t)}</span>${(L=>`<span class="due ${L.now?'now':''}">${esc(L.t)}</span>`)(cardLabel(c))}
+     return `<li><span class="t">${esc(fullText(Qq,it))}</span>${(L=>`<span class="due ${L.now?'now':''}">${esc(L.t)}</span>`)(cardLabel(c))}
       <span class="m">${isTrue(it)?'VRAI':'FAUX'} · ${esc(bankLabel(b))} · question ${Qq.n} · ratée ${c.wrong} fois <button class="btn o sm" type="button" data-del="${esc(id)}">Retirer</button></span></li>`; }).join('')}</ul>`
    :`<p style="margin-top:16px">Aucune erreur pour l’instant. Fais des QCM pour remplir ton carnet.</p>`}
    <p class="note"><b>Réviser un seul chapitre</b> : choisis la matière puis le chapitre ci-dessus ; le bouton « Réviser » ne te présente alors que les cartes de ce chapitre, et les exports (Anki, PDF) ne contiennent que lui.<br><b>Un paquet par chapitre</b> : coche « Un paquet Anki par chapitre » pour que, dans Anki, chaque chapitre ait son sous-paquet (« Minor2meD › Carnet d’erreurs › Histologie › Tissu sanguin »…).<br><b>Un carnet par matière</b> : dans Anki, chaque matière a son propre paquet (« Minor2meD › Carnet d’erreurs › Histologie », « › Biologie cellulaire »…). Choisis une matière ci-dessus pour n’exporter que celle-ci, ou « Toutes » pour tout exporter d’un coup, chaque matière restant dans son paquet.<br><b>Synchroniser avec Anki</b> : dans Anki, Fichier › Exporter, choisis le paquet « Minor2meD », format « Paquet de cartes (.apkg) », coche « Inclure les informations de planification », puis importe ce fichier ici. Les cartes déjà vues dans Anki ne sont plus marquées « à réviser ».<br><b>Exporter vers Anki (.apkg)</b> : double-clique sur le fichier téléchargé, Anki l’ouvre et range les cartes dans le paquet de leur matière, schémas compris. Réexporter plus tard met à jour les cartes déjà importées sans les dupliquer.<br><b>Fichier texte</b> : ne l’ouvre pas en double-cliquant (il s’ouvre comme du texte). Ouvre Anki, puis Fichier › Importer, et choisis ce fichier ; les schémas n’y sont pas inclus.</p></div>`;
@@ -751,7 +767,7 @@ function carnet(){
 function markExported(ids){ const n=Date.now(); ids.forEach(id=>{ if(st.cards[id]) st.cards[id].ax=n; }); save(); if(location.hash==='#carnet') setTimeout(carnet,0); }
 function ankiText(){ const clean=s=>String(s).replace(/[\t\r\n]+/g,' '); markExported(selIds());
   const rows=selIds().map(id=>{ const {b,q,it}=ITEM[id], Qq=BANKS[b].q[q];
-    const front=`<div style="text-align:center">${esc(it.c||it.t)}<br><br>Vrai ou faux ?</div>`;
+    const front=`<div style="text-align:center">${esc(fullText(Qq,it))}<br><br>Vrai ou faux ?</div>`;
     const back=`<div style="text-align:center"><span style="color:${isTrue(it)?'#1fa83a':'#e3131b'}">${labOf(it)}</span> ${corrBody(it)}${Qq.rappel?'<hr><i>Rappel :</i> '+esc(Qq.rappel):''}</div>`;
     return [front,back,'Minor2meD '+BANKS[b].mat+' '+BANKS[b].chap+' '+b,deckOf((st.prefs&&st.prefs.ankiChap)?BANKS[b].mat+'|'+BANKS[b].chap:BANKS[b].mat)].map(clean).join('\t'); });
   return '#separator:tab\n#html:true\n#tags column:3\n#deck column:4\n'+rows.join('\n')+'\n'; }
@@ -774,7 +790,7 @@ async function ankiSync(file){ toast('Lecture du paquet Anki…');
     const rs=db.exec(`SELECT n.guid, n.flds, c.reps, c.type, (SELECT max(r.id) FROM revlog r WHERE r.cid=c.id), c.ivl FROM cards c JOIN notes n ON n.id=c.nid`); db.close();
     const rows=rs.length?rs[0].values:[];
     const byGuid={}, byText={}, norm=s=>stripHtml(s).replace(/\s*Vrai ou faux \?\s*$/i,'').toLowerCase().replace(/\s+/g,' ').trim();
-    Object.keys(st.cards).forEach(id=>{ if(!ITEM[id]) return; byGuid['m2d_'+id.replace(/[^A-Za-z0-9]/g,'_')]=id; const it=ITEM[id].it; byText[norm(esc(it.c||it.t))]=id; });
+    Object.keys(st.cards).forEach(id=>{ if(!ITEM[id]) return; byGuid['m2d_'+id.replace(/[^A-Za-z0-9]/g,'_')]=id; const it=ITEM[id].it; byText[norm(esc(it.c||it.t))]=id; byText[norm(esc(ftx(id)))]=id; });
     let seen=0, found=0;
     rows.forEach(([guid,flds,reps,type,last,ivl])=>{ const id=byGuid[guid]||byText[norm(String(flds).split('\x1f')[0])]; if(!id||!st.cards[id]) return; found++;
       const c=st.cards[id]; if(!c.ax) c.ax=Date.now()-1;
@@ -840,7 +856,7 @@ function errorsPdf0(title, entries, stats, carnetMode){
       const bad=e.w.includes(j);
       doc.setFont('Arial','bold'); doc.setFontSize(11); need(15);
       doc.text(L[pos]+'.', X, y+11);
-      para(carnetMode?(it.c||it.t):it.t,{size:11,x:X+16,w:W-16});
+      para(carnetMode?fullText(q,it):it.t,{size:11,x:X+16,w:W-16});
       const mine = e.ans ? (e.ans.includes(j)?'l’as cochée':'ne l’as pas cochée') : '';
       const tag = bad ? 'ERREUR' + (mine?` (tu ${mine})`:'') : (e.ans?'Juste':'');
       if(tag){ para(tag,{bold:true,size:10,x:X+16,w:W-16,color:bad?[200,20,30]:[30,140,60]}); }
@@ -894,7 +910,7 @@ CREATE INDEX ix_cards_nid on cards (nid); CREATE INDEX ix_cards_sched on cards (
     let n=0;
     for(const id of ids){
       const {b,q,it}=ITEM[id], Qq=BANKS[b].q[q];
-      const front=`${Qq.fig?`<img src="${mediaName(Qq.fig)}">`:''}<p>${esc(it.c||it.t)}</p><p>Vrai ou faux ?</p>`;
+      const front=`${Qq.fig?`<img src="${mediaName(Qq.fig)}">`:''}<p>${esc(fullText(Qq,it))}</p><p>Vrai ou faux ?</p>`;
       const back=`<span class="${isTrue(it)?'v':'f'}">${labOf(it)}</span> ${corrBody(it)}${Qq.rappel?`<div class="rap"><i>Rappel de cours (fiche ${esc(Qq.page)}) :</i> ${esc(Qq.rappel)}</div>`:''}`;
       const sf=stripHtml(front), cs=parseInt((await sha1hex(sf)).slice(0,8),16);
       const nid=1732460100000+n*10, cid=nid+1;
