@@ -122,6 +122,7 @@ table.edt{table-layout:fixed;width:100%}table.edt th,table.edt td{text-align:cen
 .genta{width:100%;min-height:220px;font:13px/1.4 ui-monospace,monospace;margin-top:6px}
 .inex{color:var(--red);text-decoration:underline}.inexn{margin:-6px 0 14px;font-size:14px;color:var(--red)}.tocheck{font-size:12px;font-weight:700;border:1px solid currentColor;border-radius:10px;padding:0 7px;margin-right:6px;color:var(--mute)}
 .lk{display:block;margin:6px 0 0}.lkb{background:none;border:1px dashed var(--line);border-radius:12px;padding:2px 10px;font:inherit;font-size:13px;color:var(--mute);cursor:pointer}.lkb:hover{color:var(--ink);border-color:var(--ink)}.lkb.on{border-style:solid;color:#1fa83a;border-color:#1fa83a}.lkin{font-size:13px;color:var(--mute)}
+.akc{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-left:6px;cursor:pointer}
 .lastbil{max-width:760px;margin:26px auto 0}.bil{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}.bil h2{font-size:18px;margin:0 0 10px}.bil h3{font-size:14px;margin:16px 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .dist{display:grid;gap:6px;max-width:560px}.dr{display:grid;grid-template-columns:90px 1fr 70px;align-items:center;gap:10px;font-size:14px}.db{height:12px;background:light-dark(#eee,#2a2a2e);border-radius:6px;overflow:hidden}.db span{display:block;height:100%;background:var(--red);border-radius:6px}.db span.ok{background:#1fa83a}.dv{text-align:right;font-variant-numeric:tabular-nums}
 .notions{list-style:none;padding:0!important;margin:0;border:0!important;background:none!important;display:grid;gap:8px}.notions>li{border:1px solid var(--line);border-radius:4px;padding:10px 12px}.nt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:15px}.nq{color:var(--mute);font-size:13px}
@@ -341,7 +342,7 @@ const corrBody=it=>{ const s=corrText(it).replace(/^(Exact|Faux)\s*:\s*/,''); re
 const REFL_SEC=90;
 const TIME={histologie:60, embryologie:60, 'sante-publique':30};
 function counts(){ const n=cardIds().length, d=dueIds().length; document.getElementById('pc').textContent=n; document.getElementById('pd').textContent=d; return {n,d}; }
-function route(){ migrateSchemas();
+function route(){ migrateSchemas(); if(location.hash==='#revision'){ if(!revKeep) revSel=null; revKeep=false; }
   stopClock(); flushQ();
   const h=(location.hash||'#accueil').slice(1);
   if(h==='carnet') carnet();
@@ -614,21 +615,21 @@ function sessionEnd(bid){
 /* ---------- révision ---------- */
 let rev={id:null,shown:false};
 function review(){
-  const ids=dueIds();
+  const ids=dueIds().filter(inRev);
   if(!ids.length){ const all=cardIds(), nxt=all.map(id=>st.cards[id].due).sort((a,b)=>a-b)[0];
-    view.innerHTML=`<div class="title"><h1>Révision du carnet d’erreurs</h1><p>${all.length?'Rien à réviser pour l’instant':'Ton carnet est vide'}</p></div>
-     <div class="box2" style="max-width:900px;margin:auto;text-align:center"><p>${all.length?'Prochaine carte '+esc(dueLabel({due:nxt}))+'. Les cartes reviennent selon tes notes, comme dans Anki.':'Fais des QCM : chaque item raté devient une carte à réviser ici.'}</p><a class="btn" href="#accueil">Aller aux matières</a></div>`; return; }
+    view.innerHTML=`<div class="title"><h1>Révision du carnet d’erreurs</h1><p>${all.length?'Rien à réviser pour l’instant'+(revSel?' dans '+esc(revSel.label)+' · <a href="#revision" id="revall">tout réviser</a>':''):'Ton carnet est vide'}</p></div>
+     <div class="box2" style="max-width:900px;margin:auto;text-align:center"><p>${all.length?'Prochaine carte '+esc(dueLabel({due:nxt}))+'. Les cartes reviennent selon tes notes, comme dans Anki.':'Fais des QCM : chaque item raté devient une carte à réviser ici.'}</p><a class="btn" href="#accueil">Aller aux matières</a></div>`; const ra=document.getElementById('revall'); if(ra) ra.addEventListener('click',e=>{ e.preventDefault(); revSel=null; review(); }); return; }
   if(!ids.includes(rev.id)) rev={id:ids[0],shown:false};
   startQ('r:'+rev.id);
   const {b,q,it}=ITEM[rev.id], Qq=BANKS[b].q[q], c=st.cards[rev.id];
-  let h=`<div class="title"><h1>Révision du carnet d’erreurs</h1><p>${ids.length} carte${ids.length>1?'s':''} à réviser</p></div>
+  let h=`<div class="title"><h1>Révision du carnet d’erreurs</h1><p>${ids.length} carte${ids.length>1?'s':''} à réviser${revSel?' · '+esc(revSel.label)+' · <a href="#revision" id="revall">tout réviser</a>':''}</p></div>
    <div style="max-width:1000px;margin:auto"><div class="q" style="border-radius:3px"><p class="ctx">${esc(bankLabel(b))} · question ${Qq.n}${Qq.page?' · fiche '+esc(Qq.page):''} · ratée ${c.wrong} fois<br>${esc(Qq.stem.split(',')[0])}</p>
    ${Qq.fig?`<figure><img src="${IMG[Qq.fig]}" alt="Schéma de la question ${Qq.n}"></figure>`:''}
    <p class="front">${esc(it.c||it.t)}</p><p class="ctx" style="margin:0">Vrai ou faux ?</p>`;
   if(rev.shown){ h+=`<p class="verd ${isTrue(it)?'v':'f'}">${labOf(it)}</p><p style="margin:0;font-size:17px">${corrBody(it)}</p>${Qq.rappel?`<div class="rappel"><b>Rappel de cours · fiche ${esc(Qq.page)}</b>${esc(Qq.rappel)}</div>`:''}</div>
      <div class="grades">${['À revoir','Difficile','Bien','Facile'].map((g,i)=>`<button type="button" class="g${i}" data-g="${i}">${g}<small>${fmtIvl(nextIvl(c,i))}</small></button>`).join('')}</div><p class="note">Touches 1 à 4 pour noter.</p></div>`;
   } else h+=`</div><div class="second" style="margin-top:16px"><button class="btn o" type="button" id="sv">Je pense : VRAI</button><button class="btn o" type="button" id="sf">Je pense : FAUX</button></div><button class="mainbtn" type="button" id="show" style="margin-top:16px;border-radius:3px">Afficher la réponse</button></div>`;
-  view.innerHTML=h;
+  view.innerHTML=h; const ra=document.getElementById('revall'); if(ra) ra.addEventListener('click',e=>{ e.preventDefault(); revSel=null; review(); });
   const sh=()=>{rev.shown=true;review();};
   const s=document.getElementById('show'); if(s){ s.addEventListener('click',sh);
     document.getElementById('sv').addEventListener('click',()=>{toast(isTrue(it)?'Bien vu !':'Raté : c’était FAUX');sh();});
@@ -671,29 +672,38 @@ function statsPage(){ const all=Object.keys(st.stats||{}).sort(), today=dayKey()
   view.querySelectorAll('.bar').forEach(g=>{ const show=()=>{ tip.textContent=g.dataset.tip; tip.hidden=false; const r=g.getBoundingClientRect(), c=ch.getBoundingClientRect(); tip.style.left=Math.min(c.width-tip.offsetWidth,Math.max(0,r.left-c.left+r.width/2-tip.offsetWidth/2))+'px'; tip.style.top='-6px'; };
     g.addEventListener('mouseenter',show); g.addEventListener('focus',show); g.addEventListener('mouseleave',()=>tip.hidden=true); g.addEventListener('blur',()=>tip.hidden=true); });
 }
-let filt='tous', mfilt='tous';
+let filt='tous', mfilt='tous', cfilt='tous', revSel=null, revKeep=false;
 const matOfCard=id=>BANKS[ITEM[id].b].mat;
-const selIds=()=>cardIds().filter(id=>mfilt==='tous'||matOfCard(id)===mfilt);
+const chapOfCard=id=>BANKS[ITEM[id].b].mat+'|'+BANKS[ITEM[id].b].chap;
+const chapLabel=k=>{ const [m,c]=k.split('|'); return chapName(m,c)||c; };
+const selIds=()=>cardIds().filter(id=>(mfilt==='tous'||matOfCard(id)===mfilt)&&(cfilt==='tous'||chapOfCard(id)===cfilt));
+const inRev=id=>!revSel||((revSel.m==='tous'||matOfCard(id)===revSel.m)&&(revSel.c==='tous'||chapOfCard(id)===revSel.c));
+const deckKey=id=>(st.prefs&&st.prefs.ankiChap)?chapOfCard(id):matOfCard(id);
+const deckOf=k=>{ const [m,c]=k.split('|'); return deckName(m)+(c?'::'+String(chapName(m,c)||c).replace(/::/g,' '):''); };
 const matIdx=mid=>{ const i=MATS.findIndex(m=>m.id===mid); return i<0?99:i; };
 const deckName=mid=>'Minor2meD::Carnet d’erreurs::'+((MAT(mid)&&MAT(mid).name)||mid).replace(/::/g,' ');
 const matSlug=mid=>((MAT(mid)&&MAT(mid).name)||mid).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'_');
 function carnet(){
   const all=cardIds(), mused=[...new Set(all.map(matOfCard))].sort((a,b)=>matIdx(a)-matIdx(b)); if(mfilt!=='tous'&&!mused.includes(mfilt)) mfilt='tous';
-  const ids=selIds().sort((a,b)=>st.cards[a].due-st.cards[b].due);
+  const cused=[...new Set(all.filter(id=>mfilt==='tous'||matOfCard(id)===mfilt).map(chapOfCard))]; if(cfilt!=='tous'&&!cused.includes(cfilt)) cfilt='tous';
+  const ids=selIds().sort((a,b)=>st.cards[a].due-st.cards[b].due), nDue=ids.filter(id=>st.cards[id].due<=Date.now()).length;
   const used=[...new Set(ids.map(id=>ITEM[id].b))]; if(filt!=='tous'&&!used.includes(filt)) filt='tous';
-  const mname=mfilt==='tous'?'':((MAT(mfilt)||{}).name||'');
+  const mname=(mfilt==='tous'?'':((MAT(mfilt)||{}).name||''))+(cfilt==='tous'?'':' · '+chapLabel(cfilt));
   const shown=ids.filter(id=>filt==='tous'||ITEM[id].b===filt);
   view.innerHTML=`<div class="phead"><span class="bar"></span><div><small>Révision</small><h1>Carnet d’erreurs</h1></div><span class="ct"><b>${ids.length}</b>carte${ids.length>1?'s':''}${mname?' · '+esc(mname):''}</span></div>
    <div class="box2">
-   <div class="tools"><label for="pm">Matière</label><select id="pm"><option value="tous">Toutes (${all.length})</option>${mused.map(m=>`<option value="${m}" ${m===mfilt?'selected':''}>${esc((MAT(m)||{}).name||m)} (${all.filter(id=>matOfCard(id)===m).length})</option>`).join('')}</select><label for="pf">Banque</label><select id="pf"><option value="tous">Toutes</option>${used.map(b=>`<option value="${b}" ${b===filt?'selected':''}>${esc(bankLabel(b))}</option>`).join('')}</select>
-    <a class="btn" href="#revision">Réviser (${dueIds().length})</a><button class="btn" id="apk" type="button" ${ids.length?'':'disabled'}>Exporter vers Anki (.apkg)${mname?' · '+esc(mname):''}</button><button class="btn o" id="exp" type="button" ${ids.length?'':'disabled'}>Fichier texte pour Anki</button><button class="btn o" id="cp" type="button" ${ids.length?'':'disabled'}>Copier pour Anki</button><label class="btn o" for="aks" style="cursor:pointer" title="Importe ton paquet exporté depuis Anki pour savoir quelles cartes tu as déjà révisées">Synchroniser avec Anki</label><input id="aks" type="file" accept=".apkg,.colpkg" hidden><button class="btn o" id="cpdf" type="button" ${ids.length?'':'disabled'}>PDF de mes erreurs</button></div>
+   <div class="tools"><label for="pm">Matière</label><select id="pm"><option value="tous">Toutes (${all.length})</option>${mused.map(m=>`<option value="${m}" ${m===mfilt?'selected':''}>${esc((MAT(m)||{}).name||m)} (${all.filter(id=>matOfCard(id)===m).length})</option>`).join('')}</select><label for="pc2">Chapitre</label><select id="pc2"><option value="tous">Tous</option>${cused.map(k=>`<option value="${k}" ${k===cfilt?'selected':''}>${esc((mfilt==='tous'?((MAT(k.split('|')[0])||{}).name||'')+' · ':'')+chapLabel(k))} (${all.filter(id=>chapOfCard(id)===k).length})</option>`).join('')}</select><label for="pf">Banque</label><select id="pf"><option value="tous">Toutes</option>${used.map(b=>`<option value="${b}" ${b===filt?'selected':''}>${esc(bankLabel(b))}</option>`).join('')}</select>
+    <button class="btn" type="button" id="revsel">${mname?'Réviser '+esc(mname):'Réviser'} (${nDue})</button><button class="btn" id="apk" type="button" ${ids.length?'':'disabled'}>Exporter vers Anki (.apkg)${mname?' · '+esc(mname):''}</button><button class="btn o" id="exp" type="button" ${ids.length?'':'disabled'}>Fichier texte pour Anki</button><label class="akc"><input type="checkbox" id="akc" ${st.prefs&&st.prefs.ankiChap?'checked':''}> Un paquet Anki par chapitre</label><button class="btn o" id="cp" type="button" ${ids.length?'':'disabled'}>Copier pour Anki</button><label class="btn o" for="aks" style="cursor:pointer" title="Importe ton paquet exporté depuis Anki pour savoir quelles cartes tu as déjà révisées">Synchroniser avec Anki</label><input id="aks" type="file" accept=".apkg,.colpkg" hidden><button class="btn o" id="cpdf" type="button" ${ids.length?'':'disabled'}>PDF de mes erreurs</button></div>
    ${shown.length?`<ul class="list">${shown.map(id=>{ const {b,q,it}=ITEM[id], c=st.cards[id], Qq=BANKS[b].q[q];
      return `<li><span class="t">${esc(it.c||it.t)}</span>${(L=>`<span class="due ${L.now?'now':''}">${esc(L.t)}</span>`)(cardLabel(c))}
       <span class="m">${isTrue(it)?'VRAI':'FAUX'} · ${esc(bankLabel(b))} · question ${Qq.n} · ratée ${c.wrong} fois <button class="btn o sm" type="button" data-del="${esc(id)}">Retirer</button></span></li>`; }).join('')}</ul>`
    :`<p style="margin-top:16px">Aucune erreur pour l’instant. Fais des QCM pour remplir ton carnet.</p>`}
-   <p class="note"><b>Un carnet par matière</b> : dans Anki, chaque matière a son propre paquet (« Minor2meD › Carnet d’erreurs › Histologie », « › Biologie cellulaire »…). Choisis une matière ci-dessus pour n’exporter que celle-ci, ou « Toutes » pour tout exporter d’un coup, chaque matière restant dans son paquet.<br><b>Synchroniser avec Anki</b> : dans Anki, Fichier › Exporter, choisis le paquet « Minor2meD », format « Paquet de cartes (.apkg) », coche « Inclure les informations de planification », puis importe ce fichier ici. Les cartes déjà vues dans Anki ne sont plus marquées « à réviser ».<br><b>Exporter vers Anki (.apkg)</b> : double-clique sur le fichier téléchargé, Anki l’ouvre et range les cartes dans le paquet de leur matière, schémas compris. Réexporter plus tard met à jour les cartes déjà importées sans les dupliquer.<br><b>Fichier texte</b> : ne l’ouvre pas en double-cliquant (il s’ouvre comme du texte). Ouvre Anki, puis Fichier › Importer, et choisis ce fichier ; les schémas n’y sont pas inclus.</p></div>`;
+   <p class="note"><b>Réviser un seul chapitre</b> : choisis la matière puis le chapitre ci-dessus ; le bouton « Réviser » ne te présente alors que les cartes de ce chapitre, et les exports (Anki, PDF) ne contiennent que lui.<br><b>Un paquet par chapitre</b> : coche « Un paquet Anki par chapitre » pour que, dans Anki, chaque chapitre ait son sous-paquet (« Minor2meD › Carnet d’erreurs › Histologie › Tissu sanguin »…).<br><b>Un carnet par matière</b> : dans Anki, chaque matière a son propre paquet (« Minor2meD › Carnet d’erreurs › Histologie », « › Biologie cellulaire »…). Choisis une matière ci-dessus pour n’exporter que celle-ci, ou « Toutes » pour tout exporter d’un coup, chaque matière restant dans son paquet.<br><b>Synchroniser avec Anki</b> : dans Anki, Fichier › Exporter, choisis le paquet « Minor2meD », format « Paquet de cartes (.apkg) », coche « Inclure les informations de planification », puis importe ce fichier ici. Les cartes déjà vues dans Anki ne sont plus marquées « à réviser ».<br><b>Exporter vers Anki (.apkg)</b> : double-clique sur le fichier téléchargé, Anki l’ouvre et range les cartes dans le paquet de leur matière, schémas compris. Réexporter plus tard met à jour les cartes déjà importées sans les dupliquer.<br><b>Fichier texte</b> : ne l’ouvre pas en double-cliquant (il s’ouvre comme du texte). Ouvre Anki, puis Fichier › Importer, et choisis ce fichier ; les schémas n’y sont pas inclus.</p></div>`;
   document.getElementById('pf').addEventListener('change',e=>{filt=e.target.value;carnet();});
-  document.getElementById('pm').addEventListener('change',e=>{mfilt=e.target.value;filt='tous';carnet();});
+  document.getElementById('pm').addEventListener('change',e=>{mfilt=e.target.value;filt='tous';cfilt='tous';carnet();});
+  document.getElementById('pc2').addEventListener('change',e=>{cfilt=e.target.value;filt='tous';carnet();});
+  document.getElementById('revsel').addEventListener('click',()=>{ revSel=(mfilt==='tous'&&cfilt==='tous')?null:{m:mfilt,c:cfilt,label:mname}; revKeep=true; rev={id:null,shown:false}; if(location.hash==='#revision') review(); else location.hash='revision'; });
+  const akc=document.getElementById('akc'); if(akc) akc.addEventListener('change',()=>{ st.prefs.ankiChap=akc.checked; save(); });
   view.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',()=>{delete st.cards[b.dataset.del];save();counts();carnet();}));
   const e=document.getElementById('exp'); if(e) e.addEventListener('click',exportAnki);
   const ap=document.getElementById('apk'); if(ap) ap.addEventListener('click',exportApkg);
@@ -706,7 +716,7 @@ function ankiText(){ const clean=s=>String(s).replace(/[\t\r\n]+/g,' '); markExp
   const rows=selIds().map(id=>{ const {b,q,it}=ITEM[id], Qq=BANKS[b].q[q];
     const front=`<div style="text-align:center">${esc(it.c||it.t)}<br><br>Vrai ou faux ?</div>`;
     const back=`<div style="text-align:center"><span style="color:${isTrue(it)?'#1fa83a':'#e3131b'}">${labOf(it)}</span> ${corrBody(it)}${Qq.rappel?'<hr><i>Rappel :</i> '+esc(Qq.rappel):''}</div>`;
-    return [front,back,'Minor2meD '+BANKS[b].mat+' '+BANKS[b].chap+' '+b,deckName(BANKS[b].mat)].map(clean).join('\t'); });
+    return [front,back,'Minor2meD '+BANKS[b].mat+' '+BANKS[b].chap+' '+b,deckOf((st.prefs&&st.prefs.ankiChap)?BANKS[b].mat+'|'+BANKS[b].chap:BANKS[b].mat)].map(clean).join('\t'); });
   return '#separator:tab\n#html:true\n#tags column:3\n#deck column:4\n'+rows.join('\n')+'\n'; }
 async function exportAnki(){ const data=ankiText(), fn='Minor2meD_carnet_erreurs'+(mfilt==='tous'?'':'_'+matSlug(mfilt))+'_anki.txt';
   try{ const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
@@ -841,7 +851,7 @@ CREATE INDEX ix_cards_nid on cards (nid); CREATE INDEX ix_cards_sched on cards (
     const deck=(id,name)=>({id,name,mod:now,usn:-1,lrnToday:[0,0],revToday:[0,0],newToday:[0,0],timeToday:[0,0],collapsed:false,desc:'',dyn:0,conf:1,extendNew:10,extendRev:50});
     const dconf={1:{id:1,name:'Default',new:{delays:[1,10],ints:[1,4,7],initialFactor:2500,separate:true,order:1,perDay:20,bury:false},lapse:{delays:[10],mult:0,minInt:1,leechFails:8,leechAction:0},rev:{perDay:200,ease4:1.3,fuzz:0.05,minSpace:1,ivlFct:1,maxIvl:36500,bury:false,hardFactor:1.2},maxTaken:60,timer:0,autoplay:true,replayq:true,mod:0,usn:0,dyn:false}};
     const conf={activeDecks:[1],curDeck:1,newSpread:0,collapseTime:1200,timeLim:0,estTimes:true,dueCounts:true,curModel:null,nextPos:1,sortType:'noteFld',sortBackwards:false,addToCur:true};
-    db.run('INSERT INTO col VALUES (1,?,?,?,11,0,0,0,?,?,?,?,?)',[now,now*1000,now*1000,JSON.stringify(conf),JSON.stringify({[MID]:model}),JSON.stringify(Object.assign({1:deck(1,'Default'),[DID]:deck(DID,'Minor2meD::Carnet d’erreurs')},...[...new Set(ids.map(matOfCard))].map(m=>({[didOf(m)]:deck(didOf(m),deckName(m))})))),JSON.stringify(dconf),'{}']);
+    db.run('INSERT INTO col VALUES (1,?,?,?,11,0,0,0,?,?,?,?,?)',[now,now*1000,now*1000,JSON.stringify(conf),JSON.stringify({[MID]:model}),JSON.stringify(Object.assign({1:deck(1,'Default'),[DID]:deck(DID,'Minor2meD::Carnet d’erreurs')},...[...new Set(ids.map(matOfCard))].map(m=>({[didOf(m)]:deck(didOf(m),deckName(m))})),...[...new Set(ids.map(deckKey))].map(k=>({[didOf(k)]:deck(didOf(k),deckOf(k))})))),JSON.stringify(dconf),'{}']);
     const media={}, files=[]; let mi=0;
     const mediaName=fig=>{ const name='minor2med_'+fig+'.jpg'; if(!Object.values(media).includes(name)){ media[String(mi)]=name; files.push([String(mi),IMG[fig].split(',')[1]]); mi++; } return name; };
     let n=0;
@@ -853,7 +863,7 @@ CREATE INDEX ix_cards_nid on cards (nid); CREATE INDEX ix_cards_sched on cards (
       const nid=1732460100000+n*10, cid=nid+1;
       const tags=' Minor2meD '+BANKS[b].mat+' '+BANKS[b].chap+' '+b+' ';
       db.run('INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,0,?)',[nid,'m2d_'+id.replace(/[^A-Za-z0-9]/g,'_'),MID,now,-1,tags,front+'\x1f'+back,sf,cs,'']);
-      db.run('INSERT INTO cards VALUES (?,?,?,0,?,?,0,0,?,0,0,0,0,0,0,0,0,?)',[cid,nid,didOf(BANKS[b].mat),now,-1,n+1,'']);
+      db.run('INSERT INTO cards VALUES (?,?,?,0,?,?,0,0,?,0,0,0,0,0,0,0,0,?)',[cid,nid,didOf((st.prefs&&st.prefs.ankiChap)?BANKS[b].mat+'|'+BANKS[b].chap:BANKS[b].mat),now,-1,n+1,'']);
       n++;
     }
     const data=db.export(); db.close();
