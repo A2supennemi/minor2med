@@ -123,6 +123,7 @@ table.edt{table-layout:fixed;width:100%}table.edt th,table.edt td{text-align:cen
 .inex{color:var(--red);text-decoration:underline}.inexn{margin:-6px 0 14px;font-size:14px;color:var(--red)}.tocheck{font-size:12px;font-weight:700;border:1px solid currentColor;border-radius:10px;padding:0 7px;margin-right:6px;color:var(--mute)}
 .lk{display:block;margin:6px 0 0}.lkb{background:none;border:1px dashed var(--line);border-radius:12px;padding:2px 10px;font:inherit;font-size:13px;color:var(--mute);cursor:pointer}.lkb:hover{color:var(--ink);border-color:var(--ink)}.lkb.on{border-style:solid;color:#1fa83a;border-color:#1fa83a}.lkin{font-size:13px;color:var(--mute)}
 .akc{display:inline-flex;align-items:center;gap:6px;font-size:14px;margin-left:6px;cursor:pointer}
+.mixt{background:light-dark(#fff,#1d1d21)!important;border:2px dashed var(--line)!important;color:var(--ink)!important}.mixm{margin:14px 0}.mixm h3{margin:0 0 8px}.mixc{border:1px solid var(--line);border-radius:4px;margin:0 0 8px;padding:6px 12px 8px}.mixc legend{padding:0 4px}.mixb{display:block;margin:4px 0 4px 22px;font-size:14px}.mute{color:var(--mute);font-weight:400}.mixgo{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:14px}.mixgo input{font:inherit;padding:8px;width:100%;border:1px solid var(--line);border-radius:3px;background:var(--bg,#fff);color:var(--ink)}
 .lastbil{max-width:760px;margin:26px auto 0}.bil{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}.bil h2{font-size:18px;margin:0 0 10px}.bil h3{font-size:14px;margin:16px 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .dist{display:grid;gap:6px;max-width:560px}.dr{display:grid;grid-template-columns:90px 1fr 70px;align-items:center;gap:10px;font-size:14px}.db{height:12px;background:light-dark(#eee,#2a2a2e);border-radius:6px;overflow:hidden}.db span{display:block;height:100%;background:var(--red);border-radius:6px}.db span.ok{background:#1fa83a}.dv{text-align:right;font-variant-numeric:tabular-nums}
 .notions{list-style:none;padding:0!important;margin:0;border:0!important;background:none!important;display:grid;gap:8px}.notions>li{border:1px solid var(--line);border-radius:4px;padding:10px 12px}.nt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:15px}.nq{color:var(--mute);font-size:13px}
@@ -331,7 +332,15 @@ function cardLabel(c){ const w=seenBy(c);
   return {t:w==='anki'?'révisée dans Anki':w==='both'?'révisée (site et Anki)':'révisée',now:false}; }
 function dueLabel(c){ const d=c.due-Date.now(); if(d<=0) return 'à réviser'; const h=d/36e5; if(h<24) return 'dans '+Math.max(1,Math.round(h))+' h'; const j=Math.round(d/DAY); return 'dans '+j+' jour'+(j>1?'s':''); }
 const MAT=id=>MATS.find(m=>m.id===id);
-const chapName=(m,c)=>{ const C=MAT(m).chaps.find(x=>x[0]===c); return C?C[1]:''; };
+const chapName=(m,c)=>{ if(c==='mix') return 'Sessions combinées'; const C=MAT(m).chaps.find(x=>x[0]===c); return C?C[1]:''; };
+const MIXMATS={histologie:['histologie','embryologie'],embryologie:['histologie','embryologie']};
+function buildMixes(){ Object.keys(BANKS).forEach(k=>{ if(k.startsWith('mix-')) delete BANKS[k]; });
+  const mx=(st&&st.mixes)||{};
+  Object.values(mx).forEach(m=>{ const qs=[];
+    m.banks.forEach(bid=>{ const b=BANKS[bid]; if(!b) return; b.q.forEach((q,k)=>{ const n=qs.length+1;
+      qs.push({...q, n, srcB:bid, srcN:q.n, mat:b.mat, items:q.items.map(it=>({...it, id:bid+'~'+it.id, src:bid+':'+it.id}))}); }); });
+    if(qs.length) BANKS['mix-'+m.id]={id:'mix-'+m.id, mat:m.mat, chap:'mix', title:m.title, mix:true, desc:'', detail:false, q:qs}; }); }
+const cardIdOf=(bid,it)=>it.src||(bid+':'+it.id);
 const bankLabel=b=>chapName(BANKS[b].mat,BANKS[b].chap)+' · '+BANKS[b].title;
 const isTrue=it=>it.lab?it.lab==='VRAI':it.v;
 const labOf=it=>isTrue(it)?'VRAI.':'FAUX.';
@@ -342,13 +351,14 @@ const corrBody=it=>{ const s=corrText(it).replace(/^(Exact|Faux)\s*:\s*/,''); re
 const REFL_SEC=90;
 const TIME={histologie:60, embryologie:60, 'sante-publique':30};
 function counts(){ const n=cardIds().length, d=dueIds().length; document.getElementById('pc').textContent=n; document.getElementById('pd').textContent=d; return {n,d}; }
-function route(){ migrateSchemas(); if(location.hash==='#revision'){ if(!revKeep) revSel=null; revKeep=false; }
+function route(){ migrateSchemas(); buildMixes(); if(location.hash==='#revision'){ if(!revKeep) revSel=null; revKeep=false; }
   stopClock(); flushQ();
   const h=(location.hash||'#accueil').slice(1);
   if(h==='carnet') carnet();
   else if(h==='stats') statsPage();
   else if(h==='revision') review();
   else if(h.startsWith('m-') && MATS.find(m=>m.id===h.slice(2))) matiere(h.slice(2));
+  else if(/^c-[a-z-]+-mix$/.test(h) && MAT(h.slice(2,-4))) mixPage(h.slice(2,-4));
   else if(h.startsWith('c-') && chapFromHash(h)) chapitre(...chapFromHash(h));
   else if(h.startsWith('s-') && BANKS[h.slice(2)]) setup(h.slice(2));
   else if(h.startsWith('b-') && BANKS[h.slice(2)]) session(h.slice(2));
@@ -366,7 +376,7 @@ const crumb=parts=>`<p class="crumb">${parts.map(([h,l])=>h?`<a href="#${h}">${e
 
 function inProgress(bid){ const s=st.banks[bid]; return !!(BANKS[bid]&&s&&Array.isArray(s.order)&&s.order.length&&s.i<s.order.length&&(s.i>0||s.cfg||s.order.some(k=>s.done[k]))); }
 const resKey=s=>s.i+':'+((s.cfg&&s.cfg.started)||0);
-function resumeCards(){ const L=D.banks.filter(b=>inProgress(b.id)&&st.banks[b.id].hideR!==resKey(st.banks[b.id])).sort((a,b)=>{ const x=st.banks[a.id].cfg||{}, y=st.banks[b.id].cfg||{}; return (y.last||y.started||0)-(x.last||x.started||0); }).slice(0,3);
+function resumeCards(){ const L=D.banks.concat(Object.keys(BANKS).filter(k=>k.startsWith('mix-')).map(k=>BANKS[k])).filter(b=>inProgress(b.id)&&st.banks[b.id].hideR!==resKey(st.banks[b.id])).sort((a,b)=>{ const x=st.banks[a.id].cfg||{}, y=st.banks[b.id].cfg||{}; return (y.last||y.started||0)-(x.last||x.started||0); }).slice(0,3);
   if(!L.length) return ''; return `<div class="resumes"><h2>Reprendre où tu en étais</h2>${L.map(b=>{ const s=st.banks[b.id], M=MAT(b.mat);
     return `<div class="resume"><span><b>${esc(M?M.name:'')} · ${esc(chapName(b.mat,b.chap))}</b> — ${esc(b.title)} · question ${s.i+1} sur ${s.order.length}</span><a class="btn v" href="#b-${b.id}">Reprendre</a><button class="unres" type="button" data-unres="${b.id}" title="Retirer de cette liste (ta progression est conservée)" aria-label="Retirer de la liste">×</button></div>`; }).join('')}</div>`; }
 document.addEventListener('click',e=>{ const u=e.target.closest&&e.target.closest('[data-unres]'); if(!u) return; const s=st.banks[u.dataset.unres]; if(!s) return; s.hideR=resKey(s); save(); toast('Retirée de « Reprendre » · ta progression est conservée'); home(); });
@@ -386,8 +396,35 @@ function matiere(mid){
   view.innerHTML=crumb([['accueil','Matières'],[null,M.name]])+`<div class="phead"><span class="bar"></span><div><small>${esc(M.ue)}</small><h1>${esc(M.name)}</h1></div><span class="ct"><b>${tq}</b>QCM</span></div>
    <div class="grid">${M.chaps.map(c=>{ const bs=D.banks.filter(b=>b.mat===mid&&b.chap===c[0]), q=bs.reduce((s,b)=>s+b.q.length,0);
      return `<section><button class="tile c${bs.length?'':' off'}" type="button" ${bs.length?`data-h="c-${mid}-${c[0]}"`:'aria-disabled="true"'}><div><small>Chapitre</small><b>${esc(c[1])}</b><i>${bs.length?q+' QCM · '+bs.length+' session'+(bs.length>1?'s':''):'Bientôt disponible'}</i></div></button>${statTable(statsFor(bs))}</section>`; }).join('')}</div>`;
+  const nm=Object.values(st.mixes||{}).filter(x=>x.mat===mid).length;
+  view.querySelector('.grid').insertAdjacentHTML('beforeend',`<section><button class="tile c mixt" type="button" data-h="c-${mid}-mix"><div><small>Combiner</small><b>Sessions combinées</b><i>Mélanger plusieurs chapitres${MIXMATS[mid]?' (histologie et embryologie)':''}${nm?' · '+nm+' créée'+(nm>1?'s':''):''}</i></div></button></section>`);
   view.querySelectorAll('[data-h]').forEach(b=>b.addEventListener('click',()=>location.hash=b.dataset.h));
 }
+function mixPage(mid){
+  const M=MAT(mid), mats=MIXMATS[mid]||[mid], mine=Object.values(st.mixes||{}).filter(x=>x.mat===mid).sort((a,b)=>b.created-a.created);
+  const block=m=>{ const MM=MAT(m); return `<div class="mixm"><h3>${esc(MM.name)}</h3>${MM.chaps.map(c=>{ const bs=D.banks.filter(b=>b.mat===m&&b.chap===c[0]); if(!bs.length) return '';
+      return `<fieldset class="mixc"><legend><label><input type="checkbox" data-mc="${m}|${c[0]}"> <b>${esc(c[1])}</b> <span class="mute">(${bs.reduce((s,b)=>s+b.q.length,0)} QCM)</span></label></legend>${bs.map(b=>`<label class="mixb"><input type="checkbox" data-mb="${b.id}" data-pc="${m}|${c[0]}"> ${esc(b.title)}${/\d+ QCM/.test(b.title)?'':` <span class="mute">· ${b.q.length} QCM</span>`}</label>`).join('')}</fieldset>`; }).join('')}</div>`; };
+  view.innerHTML=crumb([['accueil','Matières'],['m-'+mid,M.name],[null,'Sessions combinées']])+`<div class="phead c"><span class="bar"></span><div><small>${esc(M.name)}</small><h1>Sessions combinées</h1></div></div>
+   <div class="box2">
+   ${mine.length?`<h2 class="sh" style="margin-top:0">Mes sessions combinées</h2><div class="grid">${mine.map(x=>{ const b=BANKS['mix-'+x.id]; if(!b) return ''; const s=B(b.id), run=inProgress(b.id);
+     return `<section><button class="tile s" type="button" data-h="s-${b.id}"><div><small>Session combinée</small><b>${esc(x.title)}</b><i>${b.q.length} QCM${run?' · en cours (question '+(s.i+1)+'/'+s.order.length+')':''}</i></div></button>${statTable(statsK(b.id,[...b.q.keys()]))}<div class="pdfs"><button class="btn o sm" type="button" data-mixdel="${x.id}">Supprimer</button></div></section>`; }).join('')}</div>`:''}
+   <h2 class="sh">Créer une session combinée</h2>
+   <p class="note" style="margin-top:0">Coche des chapitres entiers ou seulement certaines sessions${mats.length>1?' ; tu peux mélanger histologie et embryologie':''}. Tu choisis ensuite le nombre de questions, l’ordre et le chrono comme pour une session normale. Tes erreurs vont dans le carnet, rangées dans leur chapitre d’origine.</p>
+   ${mats.map(block).join('')}
+   <div class="mixgo"><label class="fld" style="flex:1">Nom de la session<input id="mixname" type="text" placeholder="ex. Révision tissus + semaines 1 à 4"></label><button class="btn v" type="button" id="mixgo" disabled>Créer la session (0 QCM)</button></div>
+   </div>`;
+  const upd=()=>{ const sel=[...view.querySelectorAll('[data-mb]:checked')].map(x=>x.dataset.mb), n=sel.reduce((s,b)=>s+BANKS[b].q.length,0); const g=document.getElementById('mixgo'); g.disabled=!n; g.textContent='Créer la session ('+n+' QCM)';
+    view.querySelectorAll('[data-mc]').forEach(c=>{ const bs=[...view.querySelectorAll(`[data-pc="${c.dataset.mc}"]`)], k=bs.filter(x=>x.checked).length; c.checked=k===bs.length; c.indeterminate=k>0&&k<bs.length; }); return sel; };
+  view.querySelectorAll('[data-mc]').forEach(c=>c.addEventListener('change',()=>{ view.querySelectorAll(`[data-pc="${c.dataset.mc}"]`).forEach(x=>x.checked=c.checked); upd(); }));
+  view.querySelectorAll('[data-mb]').forEach(c=>c.addEventListener('change',upd));
+  document.getElementById('mixgo').addEventListener('click',()=>{ const sel=upd(); if(!sel.length) return;
+    const chs=[...new Set(sel.map(b=>chapName(BANKS[b].mat,BANKS[b].chap)))];
+    const id=Date.now().toString(36), title=(document.getElementById('mixname').value.trim()||chs.slice(0,3).join(' + ')+(chs.length>3?' + …':'')).slice(0,90);
+    st.mixes=st.mixes||{}; st.mixes[id]={id,mat:mid,title,banks:sel,created:Date.now()}; save(); buildMixes(); location.hash='s-mix-'+id; });
+  view.querySelectorAll('[data-mixdel]').forEach(b=>b.addEventListener('click',()=>{ const id=b.dataset.mixdel; if(!confirmDel(b)) return; delete st.mixes[id]; if(st.banks) delete st.banks['mix-'+id]; save(); buildMixes(); mixPage(mid); toast('Session combinée supprimée · tes erreurs restent dans le carnet'); }));
+  view.querySelectorAll('[data-h]').forEach(b=>b.addEventListener('click',()=>location.hash=b.dataset.h));
+}
+function confirmDel(b){ if(b.dataset.armed) return true; b.dataset.armed='1'; b.textContent='Confirmer la suppression'; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.armed; b.textContent='Supprimer'; } },4000); return false; }
 function chapitre(mid,cid){
   const M=MAT(mid), name=chapName(mid,cid), bs=D.banks.filter(b=>b.mat===mid&&b.chap===cid);
   view.innerHTML=crumb([['accueil','Matières'],['m-'+mid,M.name],[null,name]])+`<div class="phead c"><span class="bar"></span><div><small>${esc(M.name)}</small><h1>${esc(name)}</h1></div><span class="ct"><b>${bs.reduce((s,b)=>s+b.q.length,0)}</b>QCM</span></div>
@@ -458,7 +495,7 @@ function session(bid){
   perm.forEach((j,pos)=>{ const it=q.items[j], on=a.includes(j);
     if(done){ const good=on===it.v;
       h+=`<li class="it done${on?' on':''}"><span class="res">${good?ICON_OK:ICON_KO}</span><button type="button" aria-pressed="${on}" disabled><span class="circ">${L[pos]}</span><span class="txt">${esc(it.t)}</span></button>
-        <p class="corr"><b>${labOf(it)}</b>${/inexacte/i.test(q.stem)?`<span class="tocheck">${isTrue(it)?'ne pas cocher':'à cocher'}</span>`:''}${corrBody(it)}${good?(()=>{ const cid=bid+':'+it.id, c=st.cards[cid]; return c&&!c.lucky?'<span class="lk"><span class="lkin">Déjà dans ton carnet</span></span>':`<span class="lk"><button type="button" class="lkb${c?' on':''}" data-lucky="${esc(cid)}">${c?'✓ Ajouté au carnet · retirer':'+ Ajouter au carnet (coup de chance ?)'}</button></span>`; })():''}</p></li>`;
+        <p class="corr"><b>${labOf(it)}</b>${/inexacte/i.test(q.stem)?`<span class="tocheck">${isTrue(it)?'ne pas cocher':'à cocher'}</span>`:''}${corrBody(it)}${good?(()=>{ const cid=cardIdOf(bid,it), c=st.cards[cid]; return c&&!c.lucky?'<span class="lk"><span class="lkin">Déjà dans ton carnet</span></span>':`<span class="lk"><button type="button" class="lkb${c?' on':''}" data-lucky="${esc(cid)}">${c?'✓ Ajouté au carnet · retirer':'+ Ajouter au carnet (coup de chance ?)'}</button></span>`; })():''}</p></li>`;
     } else h+=`<li class="it nores${on?' on':''}"><span class="res"></span><button type="button" data-j="${j}" aria-pressed="${on}"><span class="circ">${L[pos]}</span><span class="txt">${esc(it.t)}</span></button></li>`; });
   h+='</ul>';
   if(done){ const n=disc(bid,k);
@@ -499,9 +536,9 @@ function logStudy(mat,kind,items,ms,err){ st.stats=st.stats||{}; const D0=st.sta
   else { const r=D0.r=D0.r||{n:0,t:0}; r.n++; r.t+=ms; } }
 function validate(){ const s=B(cur), k=s.order[s.i]; if(s.done[k]) return; s.done[k]=true; stopClock(); clock=null;
   const ms=elapsed(QCAP), nIt=BANKS[cur].q[k].items.length, nErr=BANKS[cur].q[k].items.filter((it,j)=>s.ans[k].includes(j)!==it.v).length;
-  logStudy(BANKS[cur].mat,'q',nIt,ms,nErr); if(s.cfg){ s.cfg.tm=(s.cfg.tm||0)+ms; s.cfg.nq=(s.cfg.nq||0)+1; s.cfg.err=(s.cfg.err||0)+nErr; }
+  logStudy(BANKS[cur].q[k].mat||BANKS[cur].mat,'q',nIt,ms,nErr); if(s.cfg){ s.cfg.tm=(s.cfg.tm||0)+ms; s.cfg.nq=(s.cfg.nq||0)+1; s.cfg.err=(s.cfg.err||0)+nErr; }
   if(qT.key===cur+':'+k){ qT.phase='corr'; qT.t0=Date.now(); qT.hid=0; qT.hs=0; }
-  const w=BANKS[cur].q[k].items.filter((it,j)=>s.ans[k].includes(j)!==it.v); w.forEach(it=>addCard(cur+':'+it.id));
+  const w=BANKS[cur].q[k].items.filter((it,j)=>s.ans[k].includes(j)!==it.v); w.forEach(it=>addCard(cardIdOf(cur,it)));
   save(); counts(); session(cur); }
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-lucky]'); if(!b) return; const id=b.dataset.lucky, c=st.cards[id];
   if(c&&c.lucky){ delete st.cards[id]; toast('Retiré du carnet d’erreurs'); }
